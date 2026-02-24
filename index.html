@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Past Simple Quest</title>
+    <style>
+        /* СБРОС И БАЗОВЫЕ НАСТРОЙКИ */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #1a1a2e;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden; /* Убираем скролл страницы */
+        }
+
+        /* КОНТЕЙНЕР ИГРЫ И СИСТЕМА МАСШТАБИРОВАНИЯ */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0f0f1a;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: linear-gradient(135deg, #0b132b 0%, #1c2541 100%);
+            box-shadow: 0 0 30px rgba(0,0,0,0.9);
+            border-radius: 15px;
+            overflow: hidden;
+            transform-origin: center center;
+        }
+
+        /* УТИЛИТЫ */
+        .hidden { display: none !important; }
+        .screen {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; padding: 20px; text-align: center;
+        }
+
+        /* --- КРАСИВЫЕ КЛАССЫ ДЛЯ ТЕОРИИ И ОБЪЯСНЕНИЙ --- */
+        .c-red { color: #e94560 !important; }
+        .c-green { color: #2ecc71 !important; }
+        .c-blue { color: #3498db !important; }
+        .c-yellow { color: #f1c40f !important; }
+        .c-gray { color: #aaaaaa !important; }
+        
+        .rule-box { 
+            background: rgba(255,255,255,0.05); padding: 10px 15px; 
+            border-radius: 8px; border-left: 4px solid #3498db; 
+            margin-top: 10px; font-size: 16px; line-height: 1.5; text-align: left;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        .rule-box-green { border-left-color: #2ecc71; background: rgba(46, 204, 113, 0.1); }
+        .rule-box-red { border-left-color: #e74c3c; background: rgba(231, 76, 60, 0.1); }
+        .rule-box-yellow { border-left-color: #f1c40f; background: rgba(241, 196, 15, 0.1); }
+
+        /* КНОПКИ */
+        button {
+            background: #e94560; color: white; border: none; padding: 12px 24px;
+            font-size: 18px; border-radius: 8px; cursor: pointer; margin: 10px;
+            transition: transform 0.2s, background 0.2s; font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5); box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+        button:hover { transform: scale(1.05); background: #ff5273; }
+        button:active { transform: scale(0.95); }
+        button:disabled { background: #555; cursor: not-allowed; transform: none; color: #aaa; }
+
+        /* ВЕРХНЯЯ ПАНЕЛЬ */
+        #top-bar {
+            position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 10px;
+            z-index: 1000; background: rgba(0,0,0,0.5); padding: 5px 10px; border-radius: 20px;
+        }
+        #fullscreen-btn { background: transparent; box-shadow: none; font-size: 24px; padding: 0; margin: 0; }
+        #fullscreen-btn:hover { transform: scale(1.2); background: transparent; }
+
+        /* ИНТЕРФЕЙС УРОВНЯ */
+        .hud { position: absolute; top: 10px; left: 20px; font-size: 20px; font-weight: bold; z-index: 100; text-shadow: 1px 1px 3px black; }
+        #target-verb-display { font-size: 30px; color: #f1c40f; margin-bottom: 20px; text-shadow: 2px 2px 4px #000; z-index: 20; position:relative;}
+
+        /* --- МОДАЛЬНЫЕ ОКНА --- */
+        .modal-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 3000;
+        }
+        .modal-content {
+            background: #1a1a2e; border: 2px solid #e94560; padding: 30px; border-radius: 15px; max-width: 80%;
+            box-shadow: 0 0 30px rgba(233, 69, 96, 0.6);
+            max-height: 85vh; overflow-y: auto;
+        }
+        .modal-content::-webkit-scrollbar { width: 8px; }
+        .modal-content::-webkit-scrollbar-track { background: #1a1a2e; border-radius: 8px; }
+        .modal-content::-webkit-scrollbar-thumb { background: #e94560; border-radius: 8px; }
+        .modal-content h2 { margin-bottom: 15px; color: #e94560; }
+        .modal-content p { font-size: 18px; line-height: 1.5; margin-bottom: 20px; text-align: left; }
+
+        /* Стили для красивой теории и объяснений */
+        .hl-green { color: #2ecc71; font-weight: bold; }
+        .hl-red { color: #e74c3c; font-weight: bold; }
+        .hl-yellow { color: #f1c40f; font-weight: bold; }
+        .hl-blue { color: #3498db; font-weight: bold; }
+        .theory-box {
+            background: rgba(255,255,255,0.05); border-left: 4px solid #3498db;
+            padding: 15px; margin-bottom: 15px; border-radius: 0 8px 8px 0;
+            text-align: left; font-size: 16px; line-height: 1.6;
+        }
+        .theory-box.positive { border-left-color: #2ecc71; }
+        .theory-box.negative { border-left-color: #e74c3c; }
+        .theory-box.question { border-left-color: #f1c40f; }
+        .word-badge {
+            display: inline-block; background: #2c3e50; padding: 4px 10px;
+            border-radius: 6px; border: 1px solid #7f8c8d; margin: 2px;
+            font-family: 'Courier New', Courier, monospace; font-size: 15px;
+            color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* ================= УРОВЕНЬ 1: КИБЕР-ТОННЕЛЬ (3 Линии) ================= */
+        @keyframes cyber-move {
+            from { background-position: 0 0; }
+            to { background-position: -200px 0; }
+        }
+        #l1-play-area {
+            position: relative; width: 100%; height: 400px;
+            background: linear-gradient(90deg, #0f2027, #203a43, #2c5364);
+            background-image: repeating-linear-gradient(90deg, transparent 0, transparent 198px, rgba(100,200,255,0.15) 198px, rgba(100,200,255,0.15) 200px), linear-gradient(90deg, #0f2027, #203a43, #2c5364);
+            background-size: 200px 100%, 100% 100%;
+            animation: cyber-move 2s linear infinite;
+            border-radius: 10px; overflow: hidden; border: 2px solid #34495e;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8);
+            cursor: pointer;
+        }
+        .l1-lane-divider {
+            position: absolute; width: 100%; height: 2px; background: rgba(255,255,255,0.05);
+            border-bottom: 2px dashed rgba(255,255,255,0.15); z-index: 1;
+        }
+        #l1-player {
+            position: absolute; left: 30px; width: 60px; height: 60px;
+            background: #e94560; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 30px; transition: top 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 30px #e94560, inset -5px -5px 15px rgba(0,0,0,0.7);
+            z-index: 10;
+        }
+        #l1-player::after {
+            content: ''; position: absolute; left: -40px; width: 40px; height: 20px;
+            background: linear-gradient(90deg, transparent, #f39c12);
+            border-radius: 50%; opacity: 0.8; filter: blur(3px);
+            animation: thrust 0.1s infinite alternate;
+        }
+        @keyframes thrust { from { transform: scaleX(1); opacity: 0.6; } to { transform: scaleX(1.5); opacity: 1; } }
+        #l1-gate {
+            position: absolute; top: 0; width: 220px; height: 100%;
+            display: flex; flex-direction: column; gap: 5px; padding: 5px 0; z-index: 5;
+        }
+        .l1-block {
+            flex: 1; background: rgba(52, 152, 219, 0.85);
+            border: 3px solid #3498db; border-radius: 10px;
+            display: flex; justify-content: center; align-items: center;
+            color: #fff; font-weight: bold; font-size: 22px;
+            box-shadow: -10px 0 20px rgba(0,0,0,0.5);
+            transition: background 0.3s, border-color 0.3s;
+            text-shadow: 1px 1px 3px #000;
+        }
+
+        /* ================= УРОВЕНЬ 2: РАКЕТНЫЙ СБОРЩИК ================= */
+        #l2-play-area { position: relative; width: 100%; height: 400px; background: rgba(255,255,255,0.05); border-radius: 10px; overflow: hidden; border: 1px solid #34495e; }
+        
+        #l2-rocket {
+            position: absolute; width: 60px; height: 60px;
+            display: flex; justify-content: center; align-items: center; z-index: 10;
+            background-color: transparent;
+            background-image: url('https://george-stone-pax.github.io/gamesnew/rocket1.png');
+            background-size: contain; 
+            background-repeat: no-repeat; 
+            background-position: center;
+        }
+        
+        #l2-rocket::after { 
+            content: '🔥'; 
+            position: absolute; 
+            bottom: -28px; 
+            left: 50%; /* Центрируем пламя под ракетой */
+            font-size: 25px; 
+            animation: flicker 0.2s infinite; 
+            transform: translateX(-50%) rotate(180deg);
+        }
+        
+        @keyframes flicker { 
+            0% { opacity: 1; transform: translateX(-50%) scale(1) rotate(180deg); } 
+            50% { opacity: 0.5; transform: translateX(-50%) scale(0.8) rotate(180deg); } 
+            100% { opacity: 1; transform: translateX(-50%) scale(1) rotate(180deg); } 
+        }
+        
+        .floating-word {
+            position: absolute; background: #3498db; color: #fff; padding: 8px 15px;
+            border-radius: 20px; font-weight: bold; font-size: 18px; z-index: 5;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5); border: 2px solid #2980b9;
+        }
+        #l2-sentence-bar {
+            width: 100%; height: 60px; background: #2c3e50; margin-top: 15px;
+            border-radius: 10px; display: flex; justify-content: center; align-items: center; gap: 10px;
+            font-size: 22px; font-weight: bold; color: #f1c40f; padding: 10px; border: 2px dashed #7f8c8d;
+        }
+
+        /* ================= УРОВЕНЬ 3: ЗЕЛЬЕВАРЕНИЕ ================= */
+        #l3-play-area { 
+            position: relative; width: 100%; height: 450px; 
+            background: radial-gradient(circle at center bottom, rgba(142, 68, 173, 0.3) 0%, transparent 70%);
+        }
+        .draggable-bottle {
+            position: absolute; width: 70px; height: 90px;
+            background: rgba(155, 89, 182, 0.8); border: 3px solid #8e44ad;
+            border-radius: 50% 50% 10px 10px; display: flex; justify-content: center; align-items: center;
+            color: #fff; font-weight: bold; font-size: 16px; cursor: grab; z-index: 50;
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.4), 0 5px 10px rgba(0,0,0,0.5);
+            text-shadow: 1px 1px 2px #000;
+        }
+        .draggable-bottle::before { content: ''; position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 20px; height: 15px; background: #7f8c8d; border-radius: 3px; }
+        .draggable-bottle:active { cursor: grabbing; transform: scale(1.1); }
+        
+        #l3-cauldron-container { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); width: 200px; height: 160px; z-index: 10; }
+        .cauldron-pot {
+            position: absolute; bottom: 0; width: 100%; height: 140px; background: #2c3e50;
+            border-radius: 10px 10px 80px 80px; border: 6px solid #1a252f;
+            box-shadow: inset -10px -10px 20px rgba(0,0,0,0.6), 0 10px 20px rgba(0,0,0,0.7);
+        }
+        .cauldron-lip { position: absolute; top: 10px; left: -10px; width: 220px; height: 30px; background: #34495e; border-radius: 50%; border: 6px solid #1a252f; z-index: 12; }
+        
+        /* Жижа внутри котла */
+        .liquid {
+            position: absolute; top: 15px; left: 0; width: 200px; height: 20px;
+            background: #2ecc71; border-radius: 50%; z-index: 11;
+            box-shadow: 0 0 30px #2ecc71, inset 0 0 15px #27ae60;
+            animation: boil 1s infinite alternate;
+        }
+        @keyframes boil { 0% { transform: scale(0.95); opacity: 0.8; } 100% { transform: scale(1.05); opacity: 1; } }
+        
+        .magic-bubble {
+            position: absolute; background: rgba(46, 204, 113, 0.6);
+            border-radius: 50%; box-shadow: 0 0 10px #2ecc71;
+            animation: bubbleUp 2s infinite ease-in;
+            z-index: 10; pointer-events: none;
+        }
+        @keyframes bubbleUp {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            20% { opacity: 1; }
+            100% { transform: translateY(-150px) scale(1.5); opacity: 0; }
+        }
+
+        /* Спецэффекты (Частицы) */
+        .vfx-particle {
+            position: absolute; border-radius: 50%; pointer-events: none; z-index: 2000;
+            animation: explode 0.8s forwards cubic-bezier(0.1, 0.8, 0.3, 1);
+        }
+        @keyframes explode { 0% { transform: scale(1) translate(0, 0); opacity: 1; } 100% { transform: scale(0) var(--target-translate); opacity: 0; } }
+        
+        /* Тряска экрана при ошибке */
+        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-5px, 0, 0); } 20%, 80% { transform: translate3d(5px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-10px, 0, 0); } 40%, 60% { transform: translate3d(10px, 0, 0); } }
+
+        /* ЭКРАН ПОБЕДЫ */
+        .grade-text { font-size: 60px; font-weight: bold; margin: 20px 0; color: #f1c40f; text-shadow: 2px 2px 5px #000; }
+        #secret-btn { background: #9b59b6; display: none; font-size: 22px; padding: 15px 30px; animation: pulse 1.5s infinite; border: 2px solid #fff;}
+        @keyframes pulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(155, 89, 182, 0.7); } 70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(155, 89, 182, 0); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(155, 89, 182, 0); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- АУДИО ФАЙЛЫ -->
+    <audio id="snd-wrong" src="https://george-stone-pax.github.io/my-game-assets/dodgeball.mp3"></audio>
+    <audio id="snd-right" src="https://george-stone-pax.github.io/my-game-assets/rightanswer-95219.mp3"></audio>
+    <audio id="snd-bg" src="https://george-stone-pax.github.io/my-game-assets/Aylex%20-%20Back%20To%20Life%20(freetouse.com).mp3" loop></audio>
+
+    <div id="game-wrapper">
+        <div id="game-container">
+            
+            <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
+            <div id="top-bar">
+                <label for="vol-slider" style="font-size:14px;">🔊</label>
+                <input type="range" id="vol-slider" min="0" max="1" step="0.1" value="0.3" style="width: 80px;">
+                <button id="fullscreen-btn" title="На весь экран">⛶</button>
+            </div>
+
+            <!-- HUD (Счет и название уровня) -->
+            <div id="hud" class="hud hidden">
+                <div>Счет: <span id="score-display">0</span>/24</div>
+                <div id="level-display" style="color:#4ade80; font-size:14px;">Уровень 1</div>
+            </div>
+
+            <!-- ГЛАВНОЕ МЕНЮ -->
+            <div id="screen-menu" class="screen">
+                <h1 style="font-size: 55px; margin-bottom: 10px; color:#e94560; text-shadow: 3px 3px 6px #000;">Past Simple Quest</h1>
+                <p style="font-size: 22px; margin-bottom: 30px; color:#4ade80; font-weight:bold;">Только правильные глаголы!</p>
+                <button id="btn-theory">📖 Читать теорию</button>
+                <button id="btn-start" disabled title="Сначала изучите теорию!">▶ Начать игру 🔒</button>
+            </div>
+
+            <!-- УРОВЕНЬ 1: КИБЕР-ТОННЕЛЬ -->
+            <div id="screen-level1" class="screen hidden">
+                <div id="target-verb-display">Past Simple для: <span id="l1-target" style="color:#fff;"></span></div>
+                <div id="l1-play-area">
+                    <div class="l1-lane-divider" style="top: 133px;"></div>
+                    <div class="l1-lane-divider" style="top: 266px;"></div>
+                    <div id="l1-player">🛸</div>
+                    <div id="l1-gate">
+                        <div class="l1-block" id="l1-block-0"></div>
+                        <div class="l1-block" id="l1-block-1"></div>
+                        <div class="l1-block" id="l1-block-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- УРОВЕНЬ 2: РАКЕТНЫЙ СБОРЩИК -->
+            <div id="screen-level2" class="screen hidden">
+                <h2 style="color:#f1c40f; margin-bottom:10px;">Собери слова по порядку!</h2>
+                <div id="l2-play-area">
+                    <div id="l2-rocket"></div>
+                    <div id="l2-words-container"></div>
+                </div>
+                <div id="l2-sentence-bar"></div>
+            </div>
+
+            <!-- УРОВЕНЬ 3: ЗЕЛЬЕВАРЕНИЕ -->
+            <div id="screen-level3" class="screen hidden">
+                <h2 style="font-size: 28px; margin-bottom: 10px;">We <span style="border-bottom: 3px solid #e94560; display:inline-block; width: 60px;"></span> a pizza yesterday.</h2>
+                <p style="color:#aaa; font-size:16px; margin-bottom: 20px;">Перетащи правильный глагол прямо в котел!</p>
+                <div id="l3-play-area">
+                    <div id="l3-bottles-container"></div>
+                    <div id="l3-cauldron-container">
+                        <div class="cauldron-lip"></div>
+                        <div class="liquid" id="cauldron-liquid"></div>
+                        <div class="cauldron-pot"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ЭКРАН ПОБЕДЫ -->
+            <div id="screen-win" class="screen hidden">
+                <h1>Миссия выполнена!</h1>
+                <p style="font-size: 24px; margin-top:10px;">Твой счет: <span id="final-score"></span> из 24</p>
+                <div id="final-grade" class="grade-text"></div>
+                <button id="btn-criteria">Критерии оценки</button>
+                <button id="secret-btn">🎁 Показать СЕКРЕТНОЕ СЛОВО</button>
+                <button onclick="location.reload()" style="background:#3498db; margin-top:30px;">Играть снова</button>
+            </div>
+
+            <!-- УНИВЕРСАЛЬНОЕ МОДАЛЬНОЕ ОКНО ОШИБОК/ИНСТРУКЦИЙ/ТЕОРИИ -->
+            <div id="modal" class="modal-overlay hidden">
+                <div class="modal-content">
+                    <h2 id="modal-title">Заголовок</h2>
+                    <div class="modal-content-inner" id="modal-text">Текст...</div>
+                    <button id="btn-modal-close" style="margin-top:20px;">Понятно</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        /* --- АНТИСКРОЛЛ ДЛЯ СТРЕЛОЧЕК И ПРОБЕЛА --- */
+        window.addEventListener("keydown", function(e) {
+            if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].indexOf(e.code) > -1) {
+                e.preventDefault();
+            }
+        }, false);
+
+        /* --- СИСТЕМА ИДЕАЛЬНОГО МАСШТАБИРОВАНИЯ --- */
+        const gameWrapper = document.getElementById('game-wrapper');
+        const gameContainer = document.getElementById('game-container');
+        let currentScale = 1;
+
+        function resizeGame() {
+            const scaleX = window.innerWidth / 800;
+            const scaleY = window.innerHeight / 600;
+            currentScale = Math.min(scaleX, scaleY) * 0.95; 
+            gameContainer.style.transform = `scale(${currentScale})`;
+        }
+        window.addEventListener('resize', resizeGame);
+        resizeGame();
+
+        document.getElementById('fullscreen-btn').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                if (gameWrapper.requestFullscreen) gameWrapper.requestFullscreen();
+                else if (gameWrapper.webkitRequestFullscreen) gameWrapper.webkitRequestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        });
+
+        /* --- АУДИО И ГРОМКОСТЬ --- */
+        const bgMusic = document.getElementById('snd-bg');
+        const sndRight = document.getElementById('snd-right');
+        const sndWrong = document.getElementById('snd-wrong');
+        const volSlider = document.getElementById('vol-slider');
+        
+        bgMusic.volume = 0.3; sndRight.volume = 0.5; sndWrong.volume = 0.5;
+
+        volSlider.addEventListener('input', (e) => {
+            const vol = e.target.value;
+            bgMusic.volume = vol; sndRight.volume = vol; sndWrong.volume = vol;
+        });
+
+        function playSound(type) {
+            if(type === 'right') { sndRight.currentTime = 0; sndRight.play(); }
+            if(type === 'wrong') { sndWrong.currentTime = 0; sndWrong.play(); }
+        }
+
+        /* --- БАЗА ДАННЫХ ВОПРОСОВ (Только Regular Verbs и Did/Didn't) --- */
+        let score = 0;
+        let currentQuestion = 0;
+
+        // Полный пул вопросов (по 15 на уровень)
+        const masterLevel1Data = [
+            { base: "play", correct: "played", wrong: ["playd", "plaied"], explain: "💡 <b>Правило:</b> к большинству глаголов добавляем <span class='hl-yellow'>-ed</span>.<br><span class='word-badge'>play</span> ➔ <span class='word-badge hl-green'>played</span>" },
+            { base: "study", correct: "studied", wrong: ["studyed", "studid"], explain: "💡 <b>Правило:</b> согласная + <b>Y</b> ➔ меняем <b>Y</b> на <span class='hl-yellow'>i + ed</span>.<br><span class='word-badge'>study</span> ➔ <span class='word-badge hl-green'>studied</span>" },
+            { base: "stop", correct: "stopped", wrong: ["stoped", "stopt"], explain: "💡 <b>Правило:</b> в коротких глаголах (1 гласная) последняя согласная <b>удваивается</b>.<br><span class='word-badge'>stop</span> ➔ <span class='word-badge hl-green'>stopped</span>" },
+            { base: "like", correct: "liked", wrong: ["likeed", "likt"], explain: "💡 <b>Правило:</b> глагол оканчивается на <b>-e</b>, добавляем только <span class='hl-yellow'>-d</span>.<br><span class='word-badge'>like</span> ➔ <span class='word-badge hl-green'>liked</span>" },
+            { base: "cry", correct: "cried", wrong: ["cryed", "crid"], explain: "💡 <b>Правило:</b> согласная + <b>Y</b> ➔ меняем <b>Y</b> на <span class='hl-yellow'>i + ed</span>.<br><span class='word-badge'>cry</span> ➔ <span class='word-badge hl-green'>cried</span>" },
+            { base: "work", correct: "worked", wrong: ["workd", "workked"], explain: "💡 <b>Правило:</b> к большинству глаголов добавляем <span class='hl-yellow'>-ed</span>.<br><span class='word-badge'>work</span> ➔ <span class='word-badge hl-green'>worked</span>" },
+            { base: "plan", correct: "planned", wrong: ["planed", "plant"], explain: "💡 <b>Правило:</b> в коротких глаголах последняя согласная <b>удваивается</b>.<br><span class='word-badge'>plan</span> ➔ <span class='word-badge hl-green'>planned</span>" },
+            { base: "try", correct: "tried", wrong: ["tryed", "trid"], explain: "💡 <b>Правило:</b> согласная + <b>Y</b> ➔ меняем <b>Y</b> на <span class='hl-yellow'>i + ed</span>.<br><span class='word-badge'>try</span> ➔ <span class='word-badge hl-green'>tried</span>" },
+            { base: "arrive", correct: "arrived", wrong: ["arriveed", "arrivd"], explain: "💡 <b>Правило:</b> глагол оканчивается на <b>-e</b>, добавляем только <span class='hl-yellow'>-d</span>.<br><span class='word-badge'>arrive</span> ➔ <span class='word-badge hl-green'>arrived</span>" },
+            { base: "enjoy", correct: "enjoyed", wrong: ["enjoied", "enjoyd"], explain: "💡 <b>Правило:</b> перед Y стоит <b>ГЛАСНАЯ</b>, просто добавляем <span class='hl-yellow'>-ed</span> (без замены Y).<br><span class='word-badge'>enjoy</span> ➔ <span class='word-badge hl-green'>enjoyed</span>" },
+            { base: "drop", correct: "dropped", wrong: ["droped", "dropt"], explain: "💡 <b>Правило:</b> в коротких глаголах последняя согласная <b>удваивается</b>.<br><span class='word-badge'>drop</span> ➔ <span class='word-badge hl-green'>dropped</span>" },
+            { base: "live", correct: "lived", wrong: ["liveed", "livd"], explain: "💡 <b>Правило:</b> глагол оканчивается на <b>-e</b>, добавляем только <span class='hl-yellow'>-d</span>.<br><span class='word-badge'>live</span> ➔ <span class='word-badge hl-green'>lived</span>" },
+            { base: "carry", correct: "carried", wrong: ["carryed", "carrid"], explain: "💡 <b>Правило:</b> согласная + <b>Y</b> ➔ меняем <b>Y</b> на <span class='hl-yellow'>i + ed</span>.<br><span class='word-badge'>carry</span> ➔ <span class='word-badge hl-green'>carried</span>" },
+            { base: "smile", correct: "smiled", wrong: ["smileed", "smild"], explain: "💡 <b>Правило:</b> глагол оканчивается на <b>-e</b>, добавляем только <span class='hl-yellow'>-d</span>.<br><span class='word-badge'>smile</span> ➔ <span class='word-badge hl-green'>smiled</span>" },
+            { base: "wash", correct: "washed", wrong: ["washd", "washhed"], explain: "💡 <b>Правило:</b> к большинству глаголов добавляем <span class='hl-yellow'>-ed</span>.<br><span class='word-badge'>wash</span> ➔ <span class='word-badge hl-green'>washed</span>" }
+        ];
+
+        const masterLevel2Data = [
+            { words: ["I", "played", "tennis", "yesterday."], correct: "I played tennis yesterday.", explain: "✅ <b>Утверждение:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-yellow'>Глагол с -ed</span>.<br><span class='word-badge'>I</span> + <span class='word-badge hl-green'>played</span>..." },
+            { words: ["She", "didn't", "watch", "TV."], correct: "She didn't watch TV.", explain: "❌ <b>Отрицание:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-red'>didn't</span> + <span class='hl-blue'>Глагол (БЕЗ -ed)</span>.<br><span class='word-badge'>She</span> + <span class='word-badge hl-red'>didn't</span> + <span class='word-badge hl-blue'>watch</span>..." },
+            { words: ["Did", "you", "clean", "the room?"], correct: "Did you clean the room?", explain: "❓ <b>Вопрос:</b> <span class='hl-yellow'>Did</span> + <span class='hl-green'>Подлежащее</span> + <span class='hl-blue'>Глагол (БЕЗ -ed)</span>?<br><span class='word-badge hl-yellow'>Did</span> + <span class='word-badge'>you</span> + <span class='word-badge hl-blue'>clean</span>..." },
+            { words: ["They", "walked", "in the", "park."], correct: "They walked in the park.", explain: "✅ <b>Утверждение:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-yellow'>Глагол с -ed</span>.<br><span class='word-badge'>They</span> + <span class='word-badge hl-green'>walked</span>..." },
+            { words: ["He", "didn't", "finish", "the game."], correct: "He didn't finish the game.", explain: "❌ <b>Отрицание:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-red'>didn't</span> + <span class='hl-blue'>Глагол (БЕЗ -ed)</span>.<br><span class='word-badge'>He</span> + <span class='word-badge hl-red'>didn't</span> + <span class='word-badge hl-blue'>finish</span>..." },
+            { words: ["We", "listened", "to", "music."], correct: "We listened to music.", explain: "✅ <b>Утверждение:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-yellow'>Глагол с -ed</span>.<br><span class='word-badge'>We</span> + <span class='word-badge hl-green'>listened</span>..." },
+            { words: ["Did", "they", "paint", "the wall?"], correct: "Did they paint the wall?", explain: "❓ <b>Вопрос:</b> <span class='hl-yellow'>Did</span> + <span class='hl-green'>Подлежащее</span> + <span class='hl-blue'>Глагол (БЕЗ -ed)</span>?<br><span class='word-badge hl-yellow'>Did</span> + <span class='word-badge'>they</span> + <span class='word-badge hl-blue'>paint</span>..." },
+            { words: ["The train", "arrived", "on", "time."], correct: "The train arrived on time.", explain: "✅ <b>Утверждение:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-yellow'>Глагол с -ed</span>.<br><span class='word-badge'>The train</span> + <span class='word-badge hl-green'>arrived</span>..." },
+            { words: ["I", "didn't", "open", "the window."], correct: "I didn't open the window.", explain: "❌ <b>Отрицание:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-red'>didn't</span> + <span class='hl-blue'>Глагол (БЕЗ -ed)</span>.<br><span class='word-badge'>I</span> + <span class='word-badge hl-red'>didn't</span> + <span class='word-badge hl-blue'>open</span>..." },
+            { words: ["Did", "she", "close", "the door?"], correct: "Did she close the door?", explain: "❓ <b>Вопрос:</b> <span class='hl-yellow'>Did</span> + <span class='hl-green'>Подлежащее</span> + <span class='hl-blue'>Глагол (БЕЗ -ed)</span>?<br><span class='word-badge hl-yellow'>Did</span> + <span class='word-badge'>she</span> + <span class='word-badge hl-blue'>close</span>..." },
+            { words: ["He", "cooked", "dinner", "yesterday."], correct: "He cooked dinner yesterday.", explain: "✅ <b>Утверждение:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-yellow'>Глагол с -ed</span>.<br><span class='word-badge'>He</span> + <span class='word-badge hl-green'>cooked</span>..." },
+            { words: ["You", "didn't", "ask", "a question."], correct: "You didn't ask a question.", explain: "❌ <b>Отрицание:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-red'>didn't</span> + <span class='hl-blue'>Глагол (БЕЗ -ed)</span>.<br><span class='word-badge'>You</span> + <span class='word-badge hl-red'>didn't</span> + <span class='word-badge hl-blue'>ask</span>..." },
+            { words: ["They", "carried", "the heavy", "box."], correct: "They carried the heavy box.", explain: "✅ <b>Утверждение:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-yellow'>Глагол с -ed</span>.<br><span class='word-badge'>They</span> + <span class='word-badge hl-green'>carried</span>..." },
+            { words: ["Did", "he", "lock", "the car?"], correct: "Did he lock the car?", explain: "❓ <b>Вопрос:</b> <span class='hl-yellow'>Did</span> + <span class='hl-green'>Подлежащее</span> + <span class='hl-blue'>Глагол (БЕЗ -ed)</span>?<br><span class='word-badge hl-yellow'>Did</span> + <span class='word-badge'>he</span> + <span class='word-badge hl-blue'>lock</span>..." },
+            { words: ["She", "washed", "her", "hands."], correct: "She washed her hands.", explain: "✅ <b>Утверждение:</b> <span class='hl-green'>Подлежащее</span> + <span class='hl-yellow'>Глагол с -ed</span>.<br><span class='word-badge'>She</span> + <span class='word-badge hl-green'>washed</span>..." }
+        ];
+
+        const masterLevel3Data = [
+            { sentence: "I ___ <span class='c-gray'>(help)</span> my mom yesterday.", correct: "helped", wrong: ["help", "didn't helped"], explain: "📝 <i>Yesterday</i> указывает на прошлое. Это утверждение (✅), нужен глагол с -ed: <span class='hl-green'>helped</span>." },
+            { sentence: "___ they visit London?", correct: "Did", wrong: ["Do", "Didn't visited"], explain: "❓ <b>Вопрос</b> в Past Simple всегда начинается со вспомогательного глагола <span class='hl-yellow'>Did</span>." },
+            { sentence: "We ___ <span class='c-gray'>(play)</span> tennis last week.", correct: "played", wrong: ["play", "playd"], explain: "📝 <i>Last week</i> — прошлое. Утверждение (✅), глагол с -ed: <span class='hl-green'>played</span>." },
+            { sentence: "She ___ <span class='c-gray'>(not)</span> open the door.", correct: "didn't", wrong: ["don't", "didn't opened"], explain: "❌ <b>Отрицание</b> в прошлом: <span class='hl-red'>didn't</span> + глагол в <span class='hl-blue'>начальной форме</span> (без -ed)." },
+            { sentence: "He ___ <span class='c-gray'>(study)</span> hard for the test.", correct: "studied", wrong: ["studyed", "studid"], explain: "💡 <b>Орфография:</b> согласная + y ➔ меняем на <span class='hl-yellow'>i + ed</span>. Правильно: <span class='hl-green'>studied</span>." },
+            { sentence: "I ___ <span class='c-gray'>(like)</span> the movie very much.", correct: "liked", wrong: ["like", "likt"], explain: "✅ Утверждение. Глагол оканчивается на -e, добавляем только -d: <span class='hl-green'>liked</span>." },
+            { sentence: "___ you lock the door?", correct: "Did", wrong: ["Do", "Didn't"], explain: "❓ <b>Вопрос</b> в Past Simple начинается со вспомогательного глагола <span class='hl-yellow'>Did</span>." },
+            { sentence: "They ___ <span class='c-gray'>(not)</span> play football.", correct: "didn't", wrong: ["don't", "not"], explain: "❌ Отрицание перед глаголом в прошедшем времени: <span class='hl-red'>didn't</span>." },
+            { sentence: "The baby ___ <span class='c-gray'>(cry)</span> all night.", correct: "cried", wrong: ["cryed", "cry"], explain: "💡 <b>Орфография:</b> согласная + y ➔ меняем на <span class='hl-yellow'>i + ed</span>. Правильно: <span class='hl-green'>cried</span>." },
+            { sentence: "We ___ <span class='c-gray'>(listen)</span> to music.", correct: "listened", wrong: ["listen", "listend"], explain: "✅ Утверждение в прошедшем времени, добавляем -ed: <span class='hl-green'>listened</span>." },
+            { sentence: "She ___ <span class='c-gray'>(water)</span> the flowers.", correct: "watered", wrong: ["water", "waterd"], explain: "✅ Утверждение в прошедшем времени, добавляем -ed: <span class='hl-green'>watered</span>." },
+            { sentence: "___ he call you yesterday?", correct: "Did", wrong: ["Do", "Does"], explain: "📝 <i>Yesterday</i> — прошлое. Вопрос (❓) начинается с <span class='hl-yellow'>Did</span>." },
+            { sentence: "They ___ <span class='c-gray'>(wait)</span> for the bus.", correct: "waited", wrong: ["wait", "waitted"], explain: "✅ Утверждение. Добавляем -ed. Двойная гласная (ai), поэтому согласная не удваивается: <span class='hl-green'>waited</span>." },
+            { sentence: "I ___ <span class='c-gray'>(laugh)</span> at her joke.", correct: "laughed", wrong: ["laugh", "laughd"], explain: "✅ Утверждение в прошедшем времени, добавляем -ed: <span class='hl-green'>laughed</span>." },
+            { sentence: "He ___ <span class='c-gray'>(not)</span> want to sleep.", correct: "didn't", wrong: ["don't", "didn't wanted"], explain: "❌ Отрицание: <span class='hl-red'>didn't</span> + глагол в <span class='hl-blue'>начальной форме</span> (want)." }
+        ];
+
+        // Игровые массивы (будут заполнены случайными 8 вопросами)
+        let level1Data = [];
+        let level2Data = [];
+        let level3Data = [];
+
+        /* --- УПРАВЛЕНИЕ ЭКРАНАМИ И МОДАЛКАМИ --- */
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        let modalCallback = null;
+        function showModal(title, text, buttonText, callback) {
+            document.getElementById('modal-title').innerHTML = title;
+            document.getElementById('modal-text').innerHTML = text;
+            document.getElementById('btn-modal-close').innerText = buttonText || "Понятно";
+            document.getElementById('modal').classList.remove('hidden');
+            modalCallback = callback;
+        }
+
+        document.getElementById('btn-modal-close').addEventListener('click', () => {
+            document.getElementById('modal').classList.add('hidden');
+            // ЗАЩИТА ОТ ДВОЙНОГО КЛИКА: очищаем callback перед вызовом
+            if(modalCallback) {
+                const cb = modalCallback;
+                modalCallback = null;
+                cb();
+            }
+        });
+
+        function updateScore(points) {
+            if(points > 0) { score += points; playSound('right'); } 
+            else { playSound('wrong'); }
+            document.getElementById('score-display').innerText = score;
+        }
+
+        /* --- МЕНЮ И ТЕОРИЯ --- */
+        document.getElementById('btn-theory').addEventListener('click', () => {
+            const theoryText = `
+                <p style="text-align:center; font-size: 18px; margin-bottom: 20px;">
+                    В этой игре мы тренируем <b>Past Simple</b> (Прошедшее время) <br>только для <span class="hl-green">Правильных Глаголов (Regular Verbs)</span>!
+                </p>
+                
+                <div class="theory-box positive">
+                    <div style="font-size: 18px; margin-bottom: 5px;">✅ <b>Утверждение (+)</b></div>
+                    Порядок слов: <br>
+                    <span class="word-badge">Подлежащее</span> + <span class="word-badge hl-green">Глагол с -ed</span> + <span class="word-badge">Остальное</span><br>
+                    <i style="color:#aaa;">Пример:</i> I <span class="hl-green">played</span> tennis.
+                    <hr style="border:0; border-top:1px dashed rgba(255,255,255,0.2); margin: 10px 0;">
+                    <b>💡 Правила орфографии (-ed):</b><br>
+                    • Обычные глаголы: + <span class="hl-yellow">-ed</span> (work ➔ worked)<br>
+                    • Немая 'e' в конце: + <span class="hl-yellow">-d</span> (like ➔ liked)<br>
+                    • Согласная + 'y': меняем 'y' на <span class="hl-yellow">i + ed</span> (study ➔ studied)<br>
+                    • Короткие (1 гласная): <b>удваиваем</b> согласную (stop ➔ stopped)
+                </div>
+
+                <div class="theory-box negative">
+                    <div style="font-size: 18px; margin-bottom: 5px;">❌ <b>Отрицание (-)</b></div>
+                    Используем <span class="hl-red">didn't</span>, а глагол возвращается в <b>начальную форму</b> (без -ed)!<br>
+                    Порядок слов: <br>
+                    <span class="word-badge">Подлежащее</span> + <span class="word-badge hl-red">didn't</span> + <span class="word-badge hl-blue">Глагол (БЕЗ -ed)</span><br>
+                    <i style="color:#aaa;">Пример:</i> I <span class="hl-red">didn't</span> <span class="hl-blue">play</span> tennis.
+                </div>
+
+                <div class="theory-box question">
+                    <div style="font-size: 18px; margin-bottom: 5px;">❓ <b>Вопрос (?)</b></div>
+                    Начинаем с <span class="hl-yellow">Did</span>, глагол тоже <b>без -ed</b>.<br>
+                    Порядок слов: <br>
+                    <span class="word-badge hl-yellow">Did</span> + <span class="word-badge">Подлежащее</span> + <span class="word-badge hl-blue">Глагол (БЕЗ -ed)</span>?<br>
+                    <i style="color:#aaa;">Пример:</i> <span class="hl-yellow">Did</span> you <span class="hl-blue">play</span> tennis?
+                </div>
+            `;
+            showModal("📖 Справочник: Past Simple", theoryText, "Я готов!", () => {
+                const startBtn = document.getElementById('btn-start');
+                startBtn.disabled = false; startBtn.innerText = "▶ Начать игру";
+            });
+        });
+
+        document.getElementById('btn-start').addEventListener('click', () => {
+            bgMusic.play().catch(()=>{});
+            
+            // Выбираем по 8 случайных вопросов на каждый уровень из пула (45 вопросов)
+            level1Data = [...masterLevel1Data].sort(() => Math.random() - 0.5).slice(0, 8);
+            level2Data = [...masterLevel2Data].sort(() => Math.random() - 0.5).slice(0, 8);
+            level3Data = [...masterLevel3Data].sort(() => Math.random() - 0.5).slice(0, 8);
+
+            document.getElementById('hud').classList.remove('hidden');
+            startLevel1();
+        });
+
+        /* ================= УРОВЕНЬ 1: КИБЕР-ТОННЕЛЬ (3 Линии) ================= */
+        let l1AnimId;
+        let l1Active = false;
+        let l1Lane = 1; // 0 = верх, 1 = центр, 2 = низ
+        let l1GateX = 800;
+        let l1Speed = 1.16; // Скорость уменьшена в 3 раза
+        let l1CorrectLane = 0;
+
+        // Управление клавиатурой
+        window.addEventListener('keydown', e => {
+            if (!l1Active) return;
+            if (e.code === 'ArrowUp' && l1Lane > 0) { l1Lane--; updateL1Player(); }
+            if (e.code === 'ArrowDown' && l1Lane < 2) { l1Lane++; updateL1Player(); }
+        });
+
+        // Управление мышью / касанием (клик по зоне меняет линию)
+        function handleL1Click(yOffset) {
+            if (!l1Active) return;
+            l1Lane = Math.floor(yOffset / 133.3);
+            if(l1Lane < 0) l1Lane = 0;
+            if(l1Lane > 2) l1Lane = 2;
+            updateL1Player();
+        }
+
+        document.getElementById('l1-play-area').addEventListener('mousedown', e => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            handleL1Click((e.clientY - rect.top) / currentScale);
+        });
+        document.getElementById('l1-play-area').addEventListener('touchstart', e => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            handleL1Click((e.touches[0].clientY - rect.top) / currentScale);
+        }, {passive: true});
+
+        function updateL1Player() {
+            const player = document.getElementById('l1-player');
+            // Высота линии 133.3. Центр = 66.6. Высота корабля 60, смещение 30.
+            // 66.6 - 30 = 36.6
+            player.style.top = (l1Lane * 133.3 + 36.6) + 'px';
+        }
+
+        function startLevel1() {
+            document.getElementById('level-display').innerText = "Уровень 1: Кибер-Тоннель";
+            currentQuestion = 0;
+            
+            showModal("Инструкция: Уровень 1", "<b>Как играть?</b><br>Ты летишь по кибер-тоннелю! Навстречу двигаются лазерные барьеры со словами.<br>Используй <b>Стрелки ВВЕРХ и ВНИЗ</b> (или просто кликай мышкой по нужной полосе), чтобы переместить свой корабль 🛸.<br>Твоя задача — пролететь сквозь блок с правильным глаголом в Past Simple!", "Полетели!", () => {
+                showScreen('screen-level1');
+                initL1Question();
+            });
+        }
+
+        function initL1Question() {
+            if(currentQuestion >= level1Data.length) {
+                cancelAnimationFrame(l1AnimId);
+                startLevel2(); return;
+            }
+            const q = level1Data[currentQuestion];
+            document.getElementById('l1-target').innerText = q.base;
+
+            // Сброс позиций
+            l1GateX = 800;
+            l1Lane = 1;
+            updateL1Player();
+
+            // Перемешиваем слова
+            let words = [q.correct, q.wrong[0], q.wrong[1]].sort(() => Math.random() - 0.5);
+            l1CorrectLane = words.indexOf(q.correct);
+
+            // Настраиваем блоки барьера
+            for(let i=0; i<3; i++) {
+                const block = document.getElementById(`l1-block-${i}`);
+                block.innerText = words[i];
+                block.style.background = 'rgba(52, 152, 219, 0.85)';
+                block.style.borderColor = '#3498db';
+                block.dataset.isCorrect = (i === l1CorrectLane);
+            }
+
+            document.getElementById('l1-player').style.boxShadow = '0 0 30px #e94560, inset -5px -5px 15px rgba(0,0,0,0.7)';
+
+            l1Active = true;
+            l1Loop();
+        }
+
+        function l1Loop() {
+            if(!l1Active) return;
+
+            l1GateX -= l1Speed;
+            document.getElementById('l1-gate').style.left = l1GateX + 'px';
+
+            // Проверка столкновения
+            // Корабль стоит на X = 30..90
+            // Барьер на l1GateX..l1GateX+220
+            if (l1GateX < 60 && l1GateX > -150) { 
+                l1Active = false; // Останавливаем движение для эффекта
+
+                const hitBlock = document.getElementById(`l1-block-${l1Lane}`);
+                const isCorrect = hitBlock.dataset.isCorrect === 'true';
+
+                if (isCorrect) {
+                    updateScore(1);
+                    hitBlock.style.background = 'rgba(46, 204, 113, 0.9)';
+                    hitBlock.style.borderColor = '#27ae60';
+                    document.getElementById('l1-player').style.boxShadow = '0 0 50px #2ecc71, inset -5px -5px 10px rgba(0,0,0,0.5)';
+                    
+                    // Пауза перед следующим вопросом
+                    setTimeout(() => {
+                        currentQuestion++;
+                        initL1Question();
+                    }, 600);
+                } else {
+                    updateScore(0);
+                    hitBlock.style.background = 'rgba(231, 76, 60, 0.9)';
+                    hitBlock.style.borderColor = '#c0392b';
+
+                    // Показываем правильный зелёным
+                    const correctBlock = document.getElementById(`l1-block-${l1CorrectLane}`);
+                    correctBlock.style.background = 'rgba(46, 204, 113, 0.9)';
+
+                    // Тряска
+                    const playArea = document.getElementById('l1-play-area');
+                    playArea.classList.add('shake');
+                    setTimeout(() => playArea.classList.remove('shake'), 500);
+
+                    setTimeout(() => {
+                        showModal("Авария!", level1Data[currentQuestion].explain, "Далее", () => {
+                            currentQuestion++;
+                            initL1Question();
+                        });
+                    }, 800);
+                }
+                return;
+            }
+
+            l1AnimId = requestAnimationFrame(l1Loop);
+        }
+
+        /* ================= УРОВЕНЬ 2: РАКЕТНЫЙ СБОРЩИК ================= */
+        let l2AnimId;
+        // Скорость ракеты уменьшена до 2.5
+        let l2Rocket = { x: 375, y: 175, speed: 2.5, angle: 0 }; 
+        let l2Keys = {};
+        let l2Words = [];
+        let l2ExpectedOrder = [];
+        let l2CurrentIndex = 0;
+
+        window.addEventListener('keydown', e => l2Keys[e.code] = true);
+        window.addEventListener('keyup', e => l2Keys[e.code] = false);
+
+        function startLevel2() {
+            document.getElementById('level-display').innerText = "Уровень 2: Ракетный сборщик";
+            currentQuestion = 0;
+            
+            showModal("Инструкция: Уровень 2", "<b>Как играть?</b><br>Управляй ракетой с помощью <b>стрелочек на клавиатуре</b> (ВВЕРХ, ВНИЗ, ВЛЕВО, ВПРАВО).<br>В космосе парят слова. Собирай их, врезаясь в них, но строго в правильном порядке, чтобы выстроить предложение!", "Полетели!", () => {
+                showScreen('screen-level2');
+                initL2Question();
+            });
+        }
+
+        function initL2Question() {
+            if(currentQuestion >= level2Data.length) {
+                cancelAnimationFrame(l2AnimId);
+                // Очищаем слова перед переходом, чтобы ракета в них не врезалась
+                document.getElementById('l2-words-container').innerHTML = ''; 
+                startLevel3(); return;
+            }
+            const q = level2Data[currentQuestion];
+            l2ExpectedOrder = [...q.words];
+            l2CurrentIndex = 0;
+            
+            // Сброс позиций и UI
+            l2Rocket.x = 375; l2Rocket.y = 175;
+            l2Rocket.angle = 0;
+            document.getElementById('l2-rocket').style.transform = 'rotate(0deg)';
+            document.getElementById('l2-sentence-bar').innerHTML = '';
+            document.getElementById('l2-rocket').style.filter = 'none';
+            
+            // Спавн слов
+            const container = document.getElementById('l2-words-container');
+            container.innerHTML = '';
+            l2Words = [];
+            
+            let wordsMix = [...q.words].sort(() => Math.random() - 0.5);
+            wordsMix.forEach((word) => {
+                const el = document.createElement('div');
+                el.className = 'floating-word';
+                el.innerText = word;
+                // Сначала добавляем в DOM, чтобы браузер просчитал ширину и высоту слова
+                container.appendChild(el); 
+                
+                let wWidth = el.offsetWidth || 100;
+                let wHeight = el.offsetHeight || 40;
+
+                let safeX, safeY;
+                let isSafe = false;
+                let attempts = 0; // Предохранитель от бесконечного цикла
+
+                while(!isSafe && attempts < 100) {
+                    attempts++;
+                    // Генерируем координаты так, чтобы слова не вылезали за края экрана
+                    safeX = 20 + Math.random() * (760 - wWidth - 40);
+                    safeY = 20 + Math.random() * (340 - wHeight - 40);
+                    
+                    // 1. Проверка дистанции от ракеты (центр ракеты x:405, y:205)
+                    let distToRocket = Math.hypot((safeX + wWidth/2) - 405, (safeY + wHeight/2) - 205);
+                    let safeFromRocket = distToRocket > 130; // Безопасный радиус от ракеты
+                    
+                    // 2. Проверка наложения на уже заспавненные слова (AABB коллизия)
+                    let safeFromWords = true;
+                    let margin = 15; // Отступ между словами
+                    
+                    for(let prev of l2Words) {
+                        if (safeX < prev.x + prev.width + margin &&
+                            safeX + wWidth + margin > prev.x &&
+                            safeY < prev.y + prev.height + margin &&
+                            safeY + wHeight + margin > prev.y) {
+                            safeFromWords = false; // Нашли пересечение
+                            break;
+                        }
+                    }
+
+                    if (safeFromRocket && safeFromWords) {
+                        isSafe = true;
+                    }
+                }
+                
+                el.style.left = safeX + 'px';
+                el.style.top = safeY + 'px';
+                
+                l2Words.push({ el: el, word: word, x: safeX, y: safeY, active: true, width: wWidth, height: wHeight });
+            });
+
+            // Запускаем цикл ракеты здесь
+            l2Loop();
+        }
+
+        function l2Loop() {
+            if (document.getElementById('screen-level2').classList.contains('hidden')) return;
+
+            let moved = false;
+            let currentAngle = l2Rocket.angle; // Запоминаем последний угол
+            
+            // Логика движения и расчет угла поворота ракеты (0 - носом вверх)
+            if (l2Keys['ArrowUp']) { l2Rocket.y -= l2Rocket.speed; currentAngle = 0; moved = true; }
+            if (l2Keys['ArrowDown']) { l2Rocket.y += l2Rocket.speed; currentAngle = 180; moved = true; }
+            if (l2Keys['ArrowLeft']) { l2Rocket.x -= l2Rocket.speed; currentAngle = -90; moved = true; }
+            if (l2Keys['ArrowRight']) { l2Rocket.x += l2Rocket.speed; currentAngle = 90; moved = true; }
+            
+            // Диагональные направления
+            if (l2Keys['ArrowUp'] && l2Keys['ArrowRight']) currentAngle = 45;
+            if (l2Keys['ArrowUp'] && l2Keys['ArrowLeft']) currentAngle = -45;
+            if (l2Keys['ArrowDown'] && l2Keys['ArrowRight']) currentAngle = 135;
+            if (l2Keys['ArrowDown'] && l2Keys['ArrowLeft']) currentAngle = -135;
+
+            // Ограничения карты
+            if (l2Rocket.x < 0) l2Rocket.x = 0;
+            if (l2Rocket.x > 740) l2Rocket.x = 740;
+            if (l2Rocket.y < 0) l2Rocket.y = 0;
+            if (l2Rocket.y > 340) l2Rocket.y = 340;
+
+            if (moved) l2Rocket.angle = currentAngle;
+
+            const rEl = document.getElementById('l2-rocket');
+            rEl.style.left = l2Rocket.x + 'px';
+            rEl.style.top = l2Rocket.y + 'px';
+            rEl.style.transform = `rotate(${l2Rocket.angle}deg)`;
+
+            // Проверка столкновений
+            let levelOver = false;
+            
+            l2Words.forEach(w => {
+                // ИСПРАВЛЕНИЕ: Добавлена проверка `|| levelOver`, чтобы игнорировать остальные слова, 
+                // если мы уже врезались в одно из них в этом же кадре.
+                if(!w.active || levelOver) return; 
+                
+                // AABB Коллизия (Ракета примерно 60x60)
+                if (l2Rocket.x < w.x + w.width && l2Rocket.x + 60 > w.x &&
+                    l2Rocket.y < w.y + w.height && l2Rocket.y + 60 > w.y) {
+                    
+                    if (w.word === l2ExpectedOrder[l2CurrentIndex]) {
+                        playSound('right');
+                        w.active = false; w.el.remove();
+                        l2CurrentIndex++;
+                        
+                        const bar = document.getElementById('l2-sentence-bar');
+                        bar.innerText += " " + w.word;
+                        
+                        if (l2CurrentIndex >= l2ExpectedOrder.length) {
+                            levelOver = true;
+                            updateScore(1);
+                            setTimeout(() => { 
+                                currentQuestion++; 
+                                initL2Question(); 
+                            }, 1000);
+                        }
+                    } else {
+                        // Ошибка
+                        levelOver = true;
+                        updateScore(0);
+                        cancelAnimationFrame(l2AnimId);
+                        
+                        // Визуальный взрыв
+                        rEl.style.filter = 'brightness(0.5) sepia(1) hue-rotate(-50deg) saturate(5)';
+                        
+                        setTimeout(() => {
+                            showModal("Осторожно, столкновение!", level2Data[currentQuestion].explain, "Далее", () => {
+                                rEl.style.filter = 'none';
+                                currentQuestion++; 
+                                initL2Question();
+                            });
+                        }, 500);
+                    }
+                }
+            });
+
+            if(!levelOver) {
+                l2AnimId = requestAnimationFrame(l2Loop);
+            }
+        }
+
+        /* ================= УРОВЕНЬ 3: ЗЕЛЬЕВАРЕНИЕ ================= */
+        let draggedElement = null;
+        let l3DragOffsetX = 0;
+        let l3DragOffsetY = 0;
+
+        function startLevel3() {
+            document.getElementById('level-display').innerText = "Уровень 3: Магический Котел";
+            currentQuestion = 0;
+            
+            showModal("Инструкция: Уровень 3", "<b>Как играть?</b><br>Прочитай предложение. Зажми левую кнопку мыши на колбе с правильным ответом и <b>перетащи её в котел</b>.<br>Осторожно, при неправильном ингредиенте котел взорвется!", "Варим зелье!", () => {
+                showScreen('screen-level3');
+                initL3Question();
+            });
+        }
+
+        function initL3Question() {
+            if(currentQuestion >= level3Data.length) { endGame(); return; }
+            const q = level3Data[currentQuestion];
+            
+            // Рендер предложения
+            document.querySelector('#screen-level3 h2').innerHTML = q.sentence.replace('___', '<span style="border-bottom: 3px solid #e94560; display:inline-block; width: 60px;"></span>');
+            
+            // Сброс цвета жижи
+            document.getElementById('cauldron-liquid').style.background = '#2ecc71';
+            document.getElementById('cauldron-liquid').style.boxShadow = '0 0 30px #2ecc71, inset 0 0 15px #27ae60';
+            
+            // Создание магических пузырьков (только если их еще нет)
+            if (document.querySelectorAll('.magic-bubble').length === 0) {
+                const cauldron = document.getElementById('l3-cauldron-container');
+                for(let i=0; i<8; i++) {
+                    const bubble = document.createElement('div');
+                    bubble.className = 'magic-bubble';
+                    bubble.style.width = (10 + Math.random()*15) + 'px';
+                    bubble.style.height = bubble.style.width;
+                    bubble.style.left = (30 + Math.random()*140) + 'px';
+                    bubble.style.top = '10px';
+                    bubble.style.animationDelay = (Math.random() * 2) + 's';
+                    bubble.style.animationDuration = (1.5 + Math.random()) + 's';
+                    cauldron.appendChild(bubble);
+                }
+            }
+            
+            // Создание колб
+            const container = document.getElementById('l3-bottles-container');
+            container.innerHTML = '';
+            
+            let words = [q.correct, q.wrong[0], q.wrong[1]].sort(() => Math.random() - 0.5);
+            let positions = [150, 365, 580]; // Центрированные x координаты
+            
+            words.forEach((word, index) => {
+                const bottle = document.createElement('div');
+                bottle.className = 'draggable-bottle';
+                bottle.innerText = word;
+                bottle.style.left = positions[index] + 'px';
+                bottle.style.top = '30px';
+                bottle.dataset.word = word;
+                bottle.dataset.isCorrect = (word === q.correct);
+                container.appendChild(bottle);
+
+                // Обработчики мыши для Drag and Drop
+                bottle.addEventListener('mousedown', (e) => startDrag(e, bottle));
+                bottle.addEventListener('touchstart', (e) => startDrag(e.touches[0], bottle), {passive: false});
+            });
+        }
+
+        function startDrag(e, bottle) {
+            draggedElement = bottle;
+            const rect = bottle.getBoundingClientRect();
+            // Вычисляем смещение мыши внутри колбы (с учетом масштабирования)
+            l3DragOffsetX = (e.clientX - rect.left) / currentScale;
+            l3DragOffsetY = (e.clientY - rect.top) / currentScale;
+            
+            bottle.style.zIndex = 1000;
+        }
+
+        document.addEventListener('mousemove', (e) => {
+            if (!draggedElement) return;
+            const containerRect = gameContainer.getBoundingClientRect();
+            let x = (e.clientX - containerRect.left) / currentScale - l3DragOffsetX;
+            let y = (e.clientY - containerRect.top) / currentScale - l3DragOffsetY;
+            draggedElement.style.left = x + 'px';
+            draggedElement.style.top = y + 'px';
+        });
+        
+        document.addEventListener('touchmove', (e) => {
+            if (!draggedElement) return;
+            e.preventDefault();
+            const containerRect = gameContainer.getBoundingClientRect();
+            let x = (e.touches[0].clientX - containerRect.left) / currentScale - l3DragOffsetX;
+            let y = (e.touches[0].clientY - containerRect.top) / currentScale - l3DragOffsetY;
+            draggedElement.style.left = x + 'px';
+            draggedElement.style.top = y + 'px';
+        }, {passive: false});
+
+        document.addEventListener('mouseup', handleDrop);
+        document.addEventListener('touchend', handleDrop);
+
+        function handleDrop() {
+            if (!draggedElement) return;
+            const bottle = draggedElement;
+            draggedElement = null;
+            bottle.style.zIndex = 50;
+            
+            const bRect = bottle.getBoundingClientRect();
+            const cauldron = document.getElementById('l3-cauldron-container');
+            const cRect = cauldron.getBoundingClientRect();
+            
+            // Проверка, попала ли колба в котел
+            const bCenterX = bRect.left + bRect.width / 2;
+            const bCenterY = bRect.top + bRect.height / 2;
+            
+            if (bCenterX > cRect.left && bCenterX < cRect.right &&
+                bCenterY > cRect.top - 50 && bCenterY < cRect.bottom) {
+                
+                bottle.style.display = 'none'; // Прячем колбу
+                
+                const isCorrect = bottle.dataset.isCorrect === 'true';
+                if (isCorrect) {
+                    updateScore(1);
+                    createVFX('#2ecc71', true);
+                    setTimeout(() => { currentQuestion++; initL3Question(); }, 1500);
+                } else {
+                    updateScore(0);
+                    createVFX('#e74c3c', false);
+                    gameContainer.classList.add('shake');
+                    setTimeout(() => gameContainer.classList.remove('shake'), 500);
+                    
+                    setTimeout(() => {
+                        const q = level3Data[currentQuestion];
+                        showModal("Бум! Зелье испорчено!", q.explain, "Далее", () => {
+                            currentQuestion++; initL3Question();
+                        });
+                    }, 1000);
+                }
+            }
+        }
+
+        // Система спецэффектов частиц
+        function createVFX(color, isGood) {
+            const liquid = document.getElementById('cauldron-liquid');
+            liquid.style.background = color;
+            liquid.style.boxShadow = `0 0 30px ${color}`;
+            
+            document.querySelectorAll('.magic-bubble').forEach(b => {
+                b.style.background = isGood ? 'rgba(46, 204, 113, 0.6)' : 'rgba(231, 76, 60, 0.6)';
+                b.style.boxShadow = `0 0 10px ${color}`;
+            });
+            
+            const area = document.getElementById('l3-play-area');
+            const centerX = 400; // Центр котла по X
+            const centerY = 350; // Центр котла по Y
+            
+            for(let i=0; i<30; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'vfx-particle';
+                particle.style.background = color;
+                
+                const size = 5 + Math.random() * 15;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                
+                particle.style.left = centerX + 'px';
+                particle.style.top = centerY + 'px';
+                
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 50 + Math.random() * 200;
+                const tx = Math.cos(angle) * distance;
+                const ty = Math.sin(angle) * distance - 100;
+                
+                particle.style.setProperty('--target-translate', `translate(${tx}px, ${ty}px)`);
+                area.appendChild(particle);
+                
+                setTimeout(() => particle.remove(), 800);
+            }
+        }
+
+        /* ================= ЭКРАН ПОБЕДЫ ================= */
+        function endGame() {
+            document.getElementById('hud').classList.add('hidden');
+            showScreen('screen-win');
+            document.getElementById('final-score').innerText = score;
+
+            let grade = 2; let color = "#e74c3c";
+            // Оценки из 24 возможных баллов
+            if (score >= 20) { grade = 5; color = "#4ade80"; }
+            else if (score >= 17) { grade = 4; color = "#3498db"; }
+            else if (score >= 12) { grade = 3; color = "#f39c12"; }
+
+            const gradeDisplay = document.getElementById('final-grade');
+            gradeDisplay.innerText = `Оценка: ${grade}`;
+            gradeDisplay.style.color = color;
+
+            if (grade === 5) { document.getElementById('secret-btn').style.display = 'inline-block'; }
+        }
+
+        document.getElementById('btn-criteria').addEventListener('click', () => {
+            const crit = `
+                Максимальный балл: 24<br><br>
+                <b>«5»</b>: выполнено 100–85% от общего количества баллов (20-24)<br>
+                <b>«4»</b>: выполнено 84–70% от общего количества баллов (17-19)<br>
+                <b>«3»</b>: выполнено 69–50% от общего количества баллов (12-16)<br>
+                <b>«2»</b>: выполнено менее 50% заданий от количества баллов (0-11)
+            `;
+            showModal("Критерии оценки", crit);
+        });
+
+        document.getElementById('secret-btn').addEventListener('click', () => {
+            showModal("🎉 СЕКРЕТНОЕ СЛОВО 🎉", "<span style='font-size:30px; font-weight:bold; color:#4ade80;'>House - Дом</span><br><br>Сохрани его, оно тебе пригодится!", "Супер!");
+        });
+
+    </script>
+</body>
+</html>
